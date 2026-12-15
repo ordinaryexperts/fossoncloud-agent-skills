@@ -7,14 +7,14 @@ description: Use when the user asks to install, deploy, self-host, set up or run
 
 FOSSonCloud stacks are production-ready CloudFormation templates sold through AWS Marketplace. One stack creates the VPC, managed database, cache, load balancer with HTTPS, email, backups and an Auto Scaling group running a tested AMI. This is usually the fastest clean path to a production install on AWS.
 
-Product facts (parameters, template URL, subscription alias, first-login steps, cost) are in `references/<slug>.md`; the list is in `references/index.md` (columns: Product, Slug, Version, Architecture, Deploy guide). Read the product's reference before doing anything. Each reference has sections: 1. Preflight, 2. Subscribe, 3. Deploy, 4. Wait and verify, 5. First login, 6. Remove.
+Product facts and everything else (parameters, first-login steps, cost) are in `references/<slug>.md`, which starts with a "Product facts" list (product code, pattern version, architecture, default instance type, Marketplace listing URL, template URL, deploy page); the list is in `references/index.md` (columns: Product, Slug, Version, Architecture, Deploy guide). Read the product's reference before doing anything. Each reference has sections: 1. Preflight, 2. Subscribe, 3. Deploy, 4. Wait and verify, 5. First login, 6. Remove.
 
 ## Workflow
 
 1. **Identify the product** from `references/index.md`. If the user's app isn't listed, say so and stop using this skill.
 2. **Preflight.** Run `aws sts get-caller-identity`. Confirm the region with the user. Find the Route 53 hosted zone for their domain and an ISSUED ACM certificate in that region covering the hostname. If either is missing, explain why it is needed and ask before creating it (reference section "1. Preflight").
-3. **Subscription check.** Run this from the skill's base directory (the folder containing this SKILL.md), using the product's values from the reference:
-   `python3 scripts/check_subscription.py --product-code <product_code> --version <version> --architecture <architecture> --region <region> [--subnet-id <subnet>]`
+3. **Subscription check.** Run this from the skill's base directory (the folder containing this SKILL.md), using the product's values from the reference's Product facts:
+   `python3 scripts/check_subscription.py --product-code <product_code> --version <version> --instance-type <default instance type from the reference's Product facts> --region <region> [--subnet-id <subnet>]`
 
    It prints one JSON object.
    - exit 0: subscribed, continue.
@@ -25,7 +25,8 @@ Product facts (parameters, template URL, subscription alias, first-login steps, 
      - `permission`: tell the user which IAM permission is missing (from `error`), then stop.
      - `alias-not-found`: the product or version isn't available in that region. Try us-east-1, or check the version in the reference.
      - `no-default-vpc`: rerun with `--subnet-id` for a subnet in the target VPC.
-     - `architecture-mismatch`: the reference's architecture is wrong. Report it and stop.
+     - `instance-type-not-allowed`: Marketplace AMIs only run on the instance types on their listing. Rerun with the reference's default instance type.
+     - `architecture-mismatch`: the instance type's architecture doesn't match the AMI. Check the reference's Product facts (architecture and default instance type), report it and stop.
      - anything else (`timeout`, `aws-cli-error`, `dry-run-unexpected`): show the error and stop.
 4. **Collect parameters.** Ask only for the required parameters in the reference. Suggest `0.0.0.0/0` for `AlbIngressCidr` on a public site. Leave optional parameters at their defaults unless the user asks.
 5. **Confirm before deploying.** Show the stack name, region, every parameter value, and the estimated monthly cost from the reference (infrastructure plus Marketplace fee). Deploy only after the user agrees.

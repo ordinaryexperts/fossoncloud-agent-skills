@@ -261,3 +261,54 @@ def test_no_default_vpc_with_subnet_given_does_not_suggest_subnet_flag():
     assert "rerun with" not in str(ei.value)
     assert "subnet-9" in str(ei.value) and "rejected" in str(ei.value)
     assert err in str(ei.value)
+
+
+def test_explicit_instance_type_used_without_architecture():
+    run = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    cs.check("prod-abc", "2.8.0", None, "us-east-1", runner=run, instance_type="m6g.large")
+    cmd = run.calls[1]
+    assert cmd[cmd.index("--instance-type") + 1] == "m6g.large"
+
+
+def test_explicit_instance_type_wins_over_architecture():
+    run = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run, instance_type="m6i.large")
+    cmd = run.calls[1]
+    assert cmd[cmd.index("--instance-type") + 1] == "m6i.large"
+
+
+def test_no_architecture_and_no_instance_type_raises():
+    with pytest.raises(cs.CheckError):
+        cs.check("prod-abc", "2.8.0", None, "us-east-1", runner=fake_runner([]))
+
+
+def test_main_instance_type_arg(monkeypatch, capsys):
+    r = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    monkeypatch.setattr(cs, "run", r)
+    rc = cs.main(["--product-code", "prod-abc", "--version", "2.8.0",
+                  "--instance-type", "m6g.large", "--region", "us-east-1"])
+    assert rc == 0
+    assert "m6g.large" in r.calls[1]
+
+
+def test_main_requires_instance_type_or_architecture(capsys):
+    with pytest.raises(SystemExit) as ei:
+        cs.main(["--product-code", "prod-abc", "--version", "2.8.0", "--region", "us-east-1"])
+    assert ei.value.code == 2
+
+
+def test_main_rejects_both_instance_type_and_architecture(capsys):
+    with pytest.raises(SystemExit) as ei:
+        cs.main(ARGS + ["--instance-type", "m6g.large"])
+    assert ei.value.code == 2
+
+
+@pytest.mark.parametrize("err", [
+    "An error occurred (Unsupported) when calling RunInstances: The instance type 't3.micro' is not supported for this product.",
+    "An error occurred (InvalidParameterValue) when calling RunInstances: Your requested instance type (t3.micro) is not supported for this AWS Marketplace product.",
+])
+def test_instance_type_not_allowed(err):
+    run = fake_runner([(0, AMI, ""), (254, "", err)])
+    with pytest.raises(cs.CheckError, match="default instance type") as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "instance-type-not-allowed"

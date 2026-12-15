@@ -82,16 +82,24 @@ def classify_dry_run_error(detail, subnet_id):
             and "architecture" in low):
         return CheckError("the architecture may not match the AMI (try the other architecture): "
                           f"{detail}", kind="architecture-mismatch")
+    if ("instance type" in low and "not supported" in low
+            and "availability zone" not in low and "architecture" not in low):
+        return CheckError("the instance type is not allowed for this product; rerun with the product's "
+                          f"default instance type (--instance-type): {detail}",
+                          kind="instance-type-not-allowed")
     return CheckError(f"unexpected dry-run result: {detail}", kind="dry-run-unexpected")
 
 
-def check(product_code, version, architecture, region, runner=None, subnet_id=None):
+def check(product_code, version, architecture, region, runner=None, subnet_id=None, instance_type=None):
     runner = runner or run
-    if architecture not in TEST_INSTANCE_TYPES:
-        raise CheckError(f"unknown architecture {architecture!r}", kind="architecture-mismatch")
+    if not instance_type:
+        if architecture not in TEST_INSTANCE_TYPES:
+            raise CheckError(f"unknown architecture {architecture!r}; pass --instance-type or a valid "
+                             "--architecture", kind="architecture-mismatch")
+        instance_type = TEST_INSTANCE_TYPES[architecture]
     ami = resolve_ami(product_code, version, region, runner)
     cmd = ["aws", "ec2", "run-instances", "--dry-run", "--no-cli-pager", "--region", region,
-           "--image-id", ami, "--instance-type", TEST_INSTANCE_TYPES[architecture], "--count", "1"]
+           "--image-id", ami, "--instance-type", instance_type, "--count", "1"]
     if subnet_id:
         cmd += ["--subnet-id", subnet_id]
     rc, out, err = runner(cmd)
@@ -107,13 +115,18 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--product-code", required=True, help="prod-... code from the product reference")
     p.add_argument("--version", required=True)
-    p.add_argument("--architecture", required=True, choices=sorted(TEST_INSTANCE_TYPES))
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--instance-type",
+                       help="the product's default instance type (preferred; Marketplace AMIs only allow "
+                            "the instance types on their listing)")
+    group.add_argument("--architecture", choices=sorted(TEST_INSTANCE_TYPES),
+                       help="fallback: dry-run with a small generic instance type for this architecture")
     p.add_argument("--region", required=True)
     p.add_argument("--subnet-id", help="subnet to use for the dry run, for accounts with no default VPC")
     args = p.parse_args(argv)
     try:
         result = check(args.product_code, args.version, args.architecture, args.region,
-                       runner=run, subnet_id=args.subnet_id)
+                       runner=run, subnet_id=args.subnet_id, instance_type=args.instance_type)
     except CheckError as e:
         print(json.dumps({"status": "error", "error_kind": e.kind, "error": str(e)}))
         return 2

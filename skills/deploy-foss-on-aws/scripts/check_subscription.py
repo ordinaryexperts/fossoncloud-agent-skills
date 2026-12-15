@@ -17,38 +17,85 @@ TEST_INSTANCE_TYPES = {"x86_64": "t3.micro", "arm64": "t4g.micro"}
 SUBSCRIBE_URL_RE = re.compile(r"https://aws\.amazon\.com/marketplace/pp\?sku=[A-Za-z0-9]+")
 
 
+CLI_INSTALL_URL = "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+CREDENTIAL_MARKERS = ("ExpiredToken", "UnrecognizedClientException", "InvalidClientTokenId",
+                      "Unable to locate credentials", "Token has expired", "refresh failed",
+                      "SSO session", "sso login")
+PERMISSION_MARKERS = ("AccessDenied", "UnauthorizedOperation")
+
+
 class CheckError(Exception):
-    pass
+    def __init__(self, message, kind="dry-run-unexpected"):
+        super().__init__(message)
+        self.kind = kind
 
 
 def run(cmd):
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=60)
+    except OSError as e:
+        raise CheckError(f"AWS CLI ('aws') not found on PATH; install AWS CLI v2: {CLI_INSTALL_URL} ({e})",
+                         kind="aws-cli-missing")
+    except subprocess.TimeoutExpired:
+        raise CheckError(f"timed out after 60s running: {' '.join(cmd[:3])}", kind="timeout")
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def classify_aws_error(text):
+    """Return 'credentials', 'permission' or None for an AWS CLI error text."""
+    if any(m in text for m in CREDENTIAL_MARKERS):
+        return "credentials"
+    if any(m in text for m in PERMISSION_MARKERS):
+        return "permission"
+    return None
 
 
 def resolve_ami(product_code, version, region, runner):
     name = f"/aws/service/marketplace/{product_code}/{version}"
-    rc, out, err = runner(["aws", "ssm", "get-parameter", "--region", region, "--name", name,
-                           "--query", "Parameter.Value", "--output", "text"])
-    if rc != 0 or not out.strip().startswith("ami-"):
-        raise CheckError(f"could not resolve Marketplace AMI alias {name}: {err.strip() or out.strip()}")
-    return out.strip()
+    rc, out, err = runner(["aws", "ssm", "get-parameter", "--no-cli-pager", "--region", region,
+                           "--name", name, "--query", "Parameter.Value", "--output", "text"])
+    if rc == 0 and out.strip().startswith("ami-"):
+        return out.strip()
+    detail = err.strip() or out.strip()
+    if "ParameterNotFound" in detail:
+        raise CheckError(f"no Marketplace AMI alias {name} in region {region}", kind="alias-not-found")
+    kind = classify_aws_error(detail) or "credentials"
+    raise CheckError(f"AWS CLI call failed (check credentials and permissions): {detail}", kind=kind)
 
 
-def check(product_code, version, architecture, region, runner=None):
+def classify_dry_run_error(detail, subnet_id):
+    kind = classify_aws_error(detail)
+    if kind:
+        return CheckError(f"AWS CLI call failed (check credentials and permissions): {detail}", kind=kind)
+    if ("VPCIdNotSpecified" in detail or "MissingInput" in detail
+            or "default vpc" in detail.lower()):
+        return CheckError("no default VPC in this region; rerun with "
+                          f"--subnet-id <a subnet in the target VPC>: {detail}", kind="no-default-vpc")
+    low = detail.lower()
+    if (("InvalidParameterValue" in detail or "Unsupported" in detail)
+            and ("architecture" in low or "instance type" in low)):
+        return CheckError("the architecture may not match the AMI (try the other architecture): "
+                          f"{detail}", kind="architecture-mismatch")
+    return CheckError(f"unexpected dry-run result: {detail}", kind="dry-run-unexpected")
+
+
+def check(product_code, version, architecture, region, runner=None, subnet_id=None):
     runner = runner or run
     if architecture not in TEST_INSTANCE_TYPES:
-        raise CheckError(f"unknown architecture {architecture!r}")
+        raise CheckError(f"unknown architecture {architecture!r}", kind="architecture-mismatch")
     ami = resolve_ami(product_code, version, region, runner)
-    rc, out, err = runner(["aws", "ec2", "run-instances", "--dry-run", "--region", region,
-                           "--image-id", ami, "--instance-type", TEST_INSTANCE_TYPES[architecture],
-                           "--count", "1"])
+    cmd = ["aws", "ec2", "run-instances", "--dry-run", "--no-cli-pager", "--region", region,
+           "--image-id", ami, "--instance-type", TEST_INSTANCE_TYPES[architecture], "--count", "1"]
+    if subnet_id:
+        cmd += ["--subnet-id", subnet_id]
+    rc, out, err = runner(cmd)
     if "DryRunOperation" in err:
         return {"status": "subscribed", "ami_id": ami, "subscribe_url": None}
     if "OptInRequired" in err:
         m = SUBSCRIBE_URL_RE.search(err)
         return {"status": "not-subscribed", "ami_id": ami, "subscribe_url": m.group(0) if m else None}
-    raise CheckError(f"unexpected dry-run result: {err.strip() or out.strip()}")
+    raise classify_dry_run_error(err.strip() or out.strip(), subnet_id)
 
 
 def main(argv=None):
@@ -57,11 +104,13 @@ def main(argv=None):
     p.add_argument("--version", required=True)
     p.add_argument("--architecture", required=True, choices=sorted(TEST_INSTANCE_TYPES))
     p.add_argument("--region", required=True)
+    p.add_argument("--subnet-id", help="subnet to use for the dry run, for accounts with no default VPC")
     args = p.parse_args(argv)
     try:
-        result = check(args.product_code, args.version, args.architecture, args.region, runner=run)
+        result = check(args.product_code, args.version, args.architecture, args.region,
+                       runner=run, subnet_id=args.subnet_id)
     except CheckError as e:
-        print(json.dumps({"status": "error", "error": str(e)}))
+        print(json.dumps({"status": "error", "error_kind": e.kind, "error": str(e)}))
         return 2
     print(json.dumps(result))
     return 0 if result["status"] == "subscribed" else 1

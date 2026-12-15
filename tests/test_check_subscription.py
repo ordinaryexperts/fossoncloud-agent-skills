@@ -60,15 +60,18 @@ def test_not_subscribed_returns_url():
 
 
 def test_alias_missing_raises():
-    run = fake_runner([(255, "", "ParameterNotFound")])
-    with pytest.raises(cs.CheckError, match="alias"):
+    run = fake_runner([(254, "", "An error occurred (ParameterNotFound) when calling GetParameter")])
+    with pytest.raises(cs.CheckError, match="no Marketplace AMI alias") as ei:
         cs.check("prod-abc", "9.9.9", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "alias-not-found"
+    assert "us-east-1" in str(ei.value)
 
 
 def test_unexpected_dry_run_error_raises():
     run = fake_runner([(0, AMI, ""), (254, "", "UnauthorizedOperation: not allowed")])
-    with pytest.raises(cs.CheckError, match="UnauthorizedOperation"):
+    with pytest.raises(cs.CheckError, match="UnauthorizedOperation") as ei:
         cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "permission"
 
 
 def test_main_prints_json_and_exit_codes(capsys, monkeypatch):
@@ -77,3 +80,150 @@ def test_main_prints_json_and_exit_codes(capsys, monkeypatch):
                   "--architecture", "x86_64", "--region", "us-east-1"])
     assert rc == 1
     assert json.loads(capsys.readouterr().out)["status"] == "not-subscribed"
+
+
+ARGS = ["--product-code", "prod-abc", "--version", "2.8.0",
+        "--architecture", "x86_64", "--region", "us-east-1"]
+
+
+def test_main_exit_0_when_subscribed(capsys, monkeypatch):
+    monkeypatch.setattr(cs, "run", fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)]))
+    assert cs.main(ARGS) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "subscribed"
+
+
+def test_main_exit_2_on_error(capsys, monkeypatch):
+    monkeypatch.setattr(cs, "run", fake_runner([(254, "", "ParameterNotFound")]))
+    assert cs.main(ARGS) == 2
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "error"
+    assert out["error_kind"] == "alias-not-found"
+
+
+def test_main_missing_cli_exits_2(capsys, monkeypatch):
+    def boom(cmd):
+        raise cs.CheckError("AWS CLI ('aws') not found on PATH", kind="aws-cli-missing")
+    monkeypatch.setattr(cs, "run", boom)
+    assert cs.main(ARGS) == 2
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "error" and out["error_kind"] == "aws-cli-missing"
+
+
+def test_run_missing_cli(monkeypatch):
+    monkeypatch.setenv("PATH", "/nonexistent")
+    with pytest.raises(cs.CheckError, match="not found on PATH") as ei:
+        cs.run(["aws", "--version"])
+    assert ei.value.kind == "aws-cli-missing"
+    assert "install AWS CLI v2: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html" in str(ei.value)
+
+
+def test_run_timeout(monkeypatch):
+    import subprocess
+
+    def fake_subprocess_run(cmd, **kw):
+        assert kw["stdin"] == subprocess.DEVNULL
+        assert kw["timeout"] == 60
+        raise subprocess.TimeoutExpired(cmd, 60)
+    monkeypatch.setattr(cs.subprocess, "run", fake_subprocess_run)
+    with pytest.raises(cs.CheckError) as ei:
+        cs.run(["aws", "x"])
+    assert ei.value.kind == "timeout"
+
+
+def test_run_other_oserror(monkeypatch):
+    def fake_subprocess_run(cmd, **kw):
+        raise PermissionError("denied")
+    monkeypatch.setattr(cs.subprocess, "run", fake_subprocess_run)
+    with pytest.raises(cs.CheckError) as ei:
+        cs.run(["aws", "x"])
+    assert ei.value.kind == "aws-cli-missing"
+
+
+def test_no_cli_pager_on_both_commands():
+    run = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert all("--no-cli-pager" in c for c in run.calls)
+
+
+@pytest.mark.parametrize("err", [
+    "An error occurred (ExpiredToken) when calling the GetParameter operation",
+    "An error occurred (UnrecognizedClientException): The security token is invalid",
+    "An error occurred (InvalidClientTokenId)",
+    "Unable to locate credentials. You can configure credentials by running",
+    "Error when retrieving token from sso: Token has expired and refresh failed",
+])
+def test_ssm_credential_failures(err):
+    run = fake_runner([(255, "", err)])
+    with pytest.raises(cs.CheckError, match="check credentials and permissions") as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "credentials"
+
+
+def test_ssm_access_denied_is_permission():
+    run = fake_runner([(254, "", "An error occurred (AccessDeniedException) when calling GetParameter")])
+    with pytest.raises(cs.CheckError, match="check credentials and permissions") as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "permission"
+
+
+def test_dry_run_credentials_kind():
+    run = fake_runner([(0, AMI, ""), (254, "", "An error occurred (ExpiredToken)")])
+    with pytest.raises(cs.CheckError) as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "credentials"
+
+
+def test_unknown_dry_run_error_kind():
+    run = fake_runner([(0, AMI, ""), (254, "", "something weird")])
+    with pytest.raises(cs.CheckError) as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "dry-run-unexpected"
+
+
+def test_subnet_id_passed_through():
+    run = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run, subnet_id="subnet-123")
+    cmd = run.calls[1]
+    assert cmd[cmd.index("--subnet-id") + 1] == "subnet-123"
+
+
+def test_no_subnet_id_by_default():
+    run = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert "--subnet-id" not in run.calls[1]
+
+
+@pytest.mark.parametrize("err", [
+    "An error occurred (VPCIdNotSpecified) when calling the RunInstances operation: No default VPC for this user",
+    "An error occurred (MissingInput) when calling the RunInstances operation: Insufficient parameters",
+    "There is no default VPC in this region",
+])
+def test_no_default_vpc(err):
+    run = fake_runner([(0, AMI, ""), (254, "", err)])
+    with pytest.raises(cs.CheckError, match=r"--subnet-id <a subnet in the target VPC>") as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "no-default-vpc"
+
+
+@pytest.mark.parametrize("err", [
+    "An error occurred (InvalidParameterValue) when calling RunInstances: The architecture 'x86_64' of the specified instance type does not match the architecture 'arm64' of the specified AMI.",
+    "An error occurred (Unsupported) when calling RunInstances: The requested instance type is not supported",
+])
+def test_architecture_mismatch(err):
+    run = fake_runner([(0, AMI, ""), (254, "", err)])
+    with pytest.raises(cs.CheckError, match="architecture may not match the AMI") as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "architecture-mismatch"
+
+
+def test_not_subscribed_without_url():
+    run = fake_runner([(0, AMI, ""), (254, "", "An error occurred (OptInRequired): subscribe please")])
+    result = cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert result["status"] == "not-subscribed" and result["subscribe_url"] is None
+
+
+def test_main_subnet_arg(monkeypatch, capsys):
+    r = fake_runner([(0, AMI, ""), (254, "", DRY_RUN_OK)])
+    monkeypatch.setattr(cs, "run", r)
+    assert cs.main(ARGS + ["--subnet-id", "subnet-9"]) == 0
+    assert "subnet-9" in r.calls[1]

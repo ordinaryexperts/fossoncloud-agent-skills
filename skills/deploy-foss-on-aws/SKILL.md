@@ -42,6 +42,6 @@ Product facts and everything else (parameters, first-login steps, cost) are in `
 
 ## Rules
 
-- Never read secret values (no `secretsmanager get-secret-value`). Point the user to the Secrets Manager console, or pass secrets to commands at runtime without printing them.
+- Never read secret values (no `secretsmanager get-secret-value`). Point the user to the Secrets Manager console, or reference the secret at runtime with a `{{resolve:secretsmanager:...}}` dynamic reference without printing it.
 - Never deploy without explicit confirmation of parameters and cost.
 - Never delete anything you did not create in this session. To remove a deployment, follow the reference's "Remove" section and confirm first.

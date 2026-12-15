@@ -1,0 +1,9 @@
+{
+  "name": "fossoncloud",
+  "version": "0.1.0",
+  "description": "Deploy FOSSonCloud open-source applications (Mastodon, PeerTube, Zulip, WordPress and more) on AWS from AWS Marketplace.",
+  "author": { "name": "Ordinary Experts", "url": "https://fossoncloud.com" },
+  "homepage": "https://fossoncloud.com",
+  "repository": "https://github.com/ordinaryexperts/fossoncloud-agent-skills",
+  "license": "MIT"
+}

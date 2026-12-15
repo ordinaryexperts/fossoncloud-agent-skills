@@ -1,0 +1,11 @@
+{
+  "name": "fossoncloud",
+  "owner": { "name": "Ordinary Experts", "url": "https://fossoncloud.com" },
+  "plugins": [
+    {
+      "name": "fossoncloud",
+      "source": "./",
+      "description": "Deploy FOSSonCloud open-source applications on AWS from AWS Marketplace."
+    }
+  ]
+}

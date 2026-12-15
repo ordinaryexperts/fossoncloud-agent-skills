@@ -207,7 +207,7 @@ def test_no_default_vpc(err):
 
 @pytest.mark.parametrize("err", [
     "An error occurred (InvalidParameterValue) when calling RunInstances: The architecture 'x86_64' of the specified instance type does not match the architecture 'arm64' of the specified AMI.",
-    "An error occurred (Unsupported) when calling RunInstances: The requested instance type is not supported",
+    "An error occurred (Unsupported) when calling RunInstances: Unsupported architecture for the requested instance type",
 ])
 def test_architecture_mismatch(err):
     run = fake_runner([(0, AMI, ""), (254, "", err)])
@@ -227,3 +227,37 @@ def test_main_subnet_arg(monkeypatch, capsys):
     monkeypatch.setattr(cs, "run", r)
     assert cs.main(ARGS + ["--subnet-id", "subnet-9"]) == 0
     assert "subnet-9" in r.calls[1]
+
+
+def test_az_instance_type_error_is_not_architecture_mismatch():
+    err = ("An error occurred (Unsupported) when calling RunInstances: Your requested instance type "
+           "(t3.micro) is not supported in your requested Availability Zone (us-east-1e).")
+    run = fake_runner([(0, AMI, ""), (254, "", err)])
+    with pytest.raises(cs.CheckError) as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "dry-run-unexpected"
+    assert "Availability Zone" in str(ei.value)
+
+
+@pytest.mark.parametrize("err", [
+    "An error occurred (EndpointConnectionError): Could not connect to the endpoint URL",
+    "An error occurred (ThrottlingException) when calling GetParameter: Rate exceeded",
+])
+def test_unrecognized_ssm_failure_is_neutral(err):
+    run = fake_runner([(255, "", err)])
+    with pytest.raises(cs.CheckError) as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run)
+    assert ei.value.kind == "aws-cli-error"
+    assert str(ei.value) == f"AWS CLI call failed: {err}"
+    assert "credentials" not in str(ei.value)
+
+
+def test_no_default_vpc_with_subnet_given_does_not_suggest_subnet_flag():
+    err = "An error occurred (InvalidSubnetID.NotFound): The subnet ID 'subnet-9' does not exist; MissingInput"
+    run = fake_runner([(0, AMI, ""), (254, "", err)])
+    with pytest.raises(cs.CheckError) as ei:
+        cs.check("prod-abc", "2.8.0", "x86_64", "us-east-1", runner=run, subnet_id="subnet-9")
+    assert ei.value.kind == "no-default-vpc"
+    assert "rerun with" not in str(ei.value)
+    assert "subnet-9" in str(ei.value) and "rejected" in str(ei.value)
+    assert err in str(ei.value)

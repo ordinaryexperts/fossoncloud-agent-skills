@@ -60,8 +60,10 @@ def resolve_ami(product_code, version, region, runner):
     detail = err.strip() or out.strip()
     if "ParameterNotFound" in detail:
         raise CheckError(f"no Marketplace AMI alias {name} in region {region}", kind="alias-not-found")
-    kind = classify_aws_error(detail) or "credentials"
-    raise CheckError(f"AWS CLI call failed (check credentials and permissions): {detail}", kind=kind)
+    kind = classify_aws_error(detail)
+    if kind:
+        raise CheckError(f"AWS CLI call failed (check credentials and permissions): {detail}", kind=kind)
+    raise CheckError(f"AWS CLI call failed: {detail}", kind="aws-cli-error")
 
 
 def classify_dry_run_error(detail, subnet_id):
@@ -70,11 +72,14 @@ def classify_dry_run_error(detail, subnet_id):
         return CheckError(f"AWS CLI call failed (check credentials and permissions): {detail}", kind=kind)
     if ("VPCIdNotSpecified" in detail or "MissingInput" in detail
             or "default vpc" in detail.lower()):
+        if subnet_id:
+            return CheckError(f"the given subnet {subnet_id} was rejected (no default VPC fallback): {detail}",
+                              kind="no-default-vpc")
         return CheckError("no default VPC in this region; rerun with "
                           f"--subnet-id <a subnet in the target VPC>: {detail}", kind="no-default-vpc")
     low = detail.lower()
     if (("InvalidParameterValue" in detail or "Unsupported" in detail)
-            and ("architecture" in low or "instance type" in low)):
+            and "architecture" in low):
         return CheckError("the architecture may not match the AMI (try the other architecture): "
                           f"{detail}", kind="architecture-mismatch")
     return CheckError(f"unexpected dry-run result: {detail}", kind="dry-run-unexpected")

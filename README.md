@@ -1,6 +1,6 @@
 # FOSSonCloud agent skills
 
-An agent skill that deploys FOSSonCloud open-source applications (Mastodon, PeerTube, Pixelfed, Bluesky PDS, Jitsi, Zulip, Discourse, Drupal, WordPress and Consul Democracy) into your own AWS account. Each product is a production-ready CloudFormation stack from AWS Marketplace. The agent does the work; the only human step is subscribing to the product in AWS Marketplace.
+An agent skill that deploys FOSSonCloud open-source applications (Mastodon, PeerTube, Pixelfed, Bluesky PDS, Jitsi, Zulip, Discourse, Drupal, WordPress, Consul Democracy and Open WebUI) into your own AWS account. Each product is a production-ready CloudFormation stack from AWS Marketplace. The agent does the work; the only human step is subscribing to the product in AWS Marketplace.
 
 ## Install in Claude Code
 

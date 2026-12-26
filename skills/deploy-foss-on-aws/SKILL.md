@@ -1,6 +1,6 @@
 ---
 name: deploy-foss-on-aws
-description: Use when the user asks to install, deploy, self-host, set up or run Mastodon, PeerTube, Pixelfed, Bluesky PDS, Jitsi, Zulip, Discourse, Drupal, WordPress or Consul Democracy on AWS. Deploys the FOSSonCloud production stack (CloudFormation from AWS Marketplace) into the user's own AWS account; the only human step is the Marketplace subscription.
+description: Use when the user asks to install, deploy, self-host, set up or run Mastodon, PeerTube, Pixelfed, Bluesky PDS, Jitsi, Zulip, Discourse, Drupal, WordPress, Consul Democracy or Open WebUI (with a self-hosted LLM on a GPU) on AWS. Deploys the FOSSonCloud production stack (CloudFormation from AWS Marketplace) into the user's own AWS account; the only human step is the Marketplace subscription.
 ---
 
 # Deploy open-source apps on AWS with FOSSonCloud

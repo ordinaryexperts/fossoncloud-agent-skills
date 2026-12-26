@@ -1,15 +1,15 @@
 # Deploy PeerTube on AWS with FOSSonCloud
 
-Your videos. Your AWS account. Nobody else's bandwidth cap. This guide deploys the FOSSonCloud PeerTube stack (pattern 3.2.1, PeerTube v9.0.0) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your videos. Your AWS account. Nobody else's bandwidth cap. This guide deploys the FOSSonCloud PeerTube stack (pattern 3.3.0, PeerTube v9.0.1) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-rf4mfc4mktce4`
-- Pattern version: `3.2.1`
+- Pattern version: `3.3.0`
 - Architecture: `arm64`
 - Default instance type: `c7g.medium`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-6aro3miawgmsc
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/daeeb946-920a-4194-b03b-73019b6ae7c1/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/6b6e5d26-3de1-4086-8826-9d7f19ca9add/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/peertube/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-peertube](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-peertube).
@@ -57,13 +57,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-rf4mfc4mktce4 --version 3.2.1 --instance-type c7g.medium --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-rf4mfc4mktce4 --version 3.3.0 --instance-type c7g.medium --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-rf4mfc4mktce4/3.2.1 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-rf4mfc4mktce4/3.3.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type c7g.medium --count 1
 ```
 
@@ -93,7 +93,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name peertube \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/daeeb946-920a-4194-b03b-73019b6ae7c1/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/6b6e5d26-3de1-4086-8826-9d7f19ca9add/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -106,7 +106,7 @@ Terraform alternative:
 
 ```hcl
 module "peertube" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-peertube?ref=3.2.1"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-peertube?ref=3.3.0"
 
   stack_name = "peertube"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"

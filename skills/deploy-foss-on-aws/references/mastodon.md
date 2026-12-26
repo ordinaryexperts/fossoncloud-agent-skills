@@ -1,26 +1,26 @@
 # Deploy Mastodon on AWS with FOSSonCloud
 
-Your social network. Your AWS account. Nobody else's algorithm. This guide deploys the FOSSonCloud Mastodon stack (pattern 2.8.0, Mastodon 4.6.14) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your social network. Your AWS account. Nobody else's algorithm. This guide deploys the FOSSonCloud Mastodon stack (pattern 3.0.0, Mastodon 5.0.4) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-kq6z5cqxmjupm`
-- Pattern version: `2.8.0`
+- Pattern version: `3.0.0`
 - Architecture: `x86_64`
 - Default instance type: `t3.small`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-fnphbgo3yktrg
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/695a90e6-d280-4c65-9622-e46175ce3a8d/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/fdfb4d98-e4b6-477e-950a-77f081465389/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/mastodon/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-mastodon](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-mastodon).
 
 ## Why this stack
 
-Deploy a production-ready Mastodon social network on AWS with this CloudFormation template and custom AMI. Provisions VPC, Auto Scaling Group, Aurora PostgreSQL, ElastiCache Redis, OpenSearch, S3, SES, and Route53.
+Deploy a production-ready Mastodon social network on AWS with this CloudFormation template and custom AMI. Provisions VPC, Auto Scaling Group, Aurora PostgreSQL, ElastiCache Valkey, OpenSearch, S3, SES, and Route53.
 
 Compared with installing Mastodon by hand on one EC2 instance, this stack gives you a managed database with automated backups, a managed cache, HTTPS through a load balancer, email through Amazon SES, an Auto Scaling group that replaces failed instances, managed search, and a tested upgrade path for every release.
 
-Estimated AWS infrastructure cost: about $170/month at default sizes (1 t3.small EC2 instance, 40 GB gp2 root EBS, 1 db.t4g.medium Aurora PostgreSQL instance, 1 cache.t3.micro Redis node, 1 t3.small.search OpenSearch node with 10 GB gp3, 1 NAT gateway, 1 ALB, 3 public IPv4 addresses), plus the Marketplace software fee shown on the [listing](https://aws.amazon.com/marketplace/pp/prodview-fnphbgo3yktrg).
+Estimated AWS infrastructure cost: about $170/month at default sizes (1 t3.small EC2 instance, 40 GB gp2 root EBS, 1 db.t4g.medium Aurora PostgreSQL instance, 1 cache.t3.micro Valkey node, 1 t3.small.search OpenSearch node with 10 GB gp3, 1 NAT gateway, 1 ALB, 3 public IPv4 addresses), plus the Marketplace software fee shown on the [listing](https://aws.amazon.com/marketplace/pp/prodview-fnphbgo3yktrg).
 
 ## 1. Preflight
 
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-kq6z5cqxmjupm --version 2.8.0 --instance-type t3.small --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-kq6z5cqxmjupm --version 3.0.0 --instance-type t3.small --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-kq6z5cqxmjupm/2.8.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-kq6z5cqxmjupm/3.0.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.small --count 1
 ```
 
@@ -94,7 +94,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name mastodon \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/695a90e6-d280-4c65-9622-e46175ce3a8d/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/fdfb4d98-e4b6-477e-950a-77f081465389/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -107,7 +107,7 @@ Terraform alternative:
 
 ```hcl
 module "mastodon" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-mastodon?ref=2.8.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-mastodon?ref=3.0.0"
 
   stack_name = "mastodon"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"
@@ -119,7 +119,7 @@ module "mastodon" {
 
 ## 4. Wait and verify
 
-Creation takes about 20 minutes. The waiter gives up after 60 minutes; if it times out while the stack is still CREATE_IN_PROGRESS, run it again.
+Creation takes about 30 minutes. The waiter gives up after 60 minutes; if it times out while the stack is still CREATE_IN_PROGRESS, run it again.
 
 ```bash
 aws cloudformation wait stack-create-complete --stack-name mastodon

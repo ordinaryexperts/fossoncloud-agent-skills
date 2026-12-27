@@ -1,15 +1,15 @@
 # Deploy Bluesky PDS on AWS with FOSSonCloud
 
-Your identity. Your AWS account. Nobody else's PDS. This guide deploys the FOSSonCloud Bluesky PDS stack (pattern 2.2.0, Bluesky PDS 0.4.5069) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your identity. Your AWS account. Nobody else's PDS. This guide deploys the FOSSonCloud Bluesky PDS stack (pattern 2.3.0, Bluesky PDS 0.4.7001) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-ufpvcz32f2pdq`
-- Pattern version: `2.2.0`
+- Pattern version: `2.3.0`
 - Architecture: `arm64`
 - Default instance type: `t4g.small`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-i2neneoxrdcko
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/3ee1e548-0348-498c-8f45-0d022bda78a6/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/e9056ad5-3130-4d0a-b4bf-2b3e7592d0bc/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/bluesky-pds/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-blueskypds](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-blueskypds).
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-ufpvcz32f2pdq --version 2.2.0 --instance-type t4g.small --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-ufpvcz32f2pdq --version 2.3.0 --instance-type t4g.small --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ufpvcz32f2pdq/2.2.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ufpvcz32f2pdq/2.3.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t4g.small --count 1
 ```
 
@@ -94,7 +94,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name blueskypds \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/3ee1e548-0348-498c-8f45-0d022bda78a6/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/e9056ad5-3130-4d0a-b4bf-2b3e7592d0bc/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -107,7 +107,7 @@ Terraform alternative:
 
 ```hcl
 module "blueskypds" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-blueskypds?ref=2.2.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-blueskypds?ref=2.3.0"
 
   stack_name = "blueskypds"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"
@@ -146,9 +146,17 @@ aws cloudformation describe-stack-events --stack-name blueskypds --query "StackE
 ## 5. First login
 
 ```text
-To create an initial user, log into the EC2 instance using SSM Sessions Manager, then run the following:
+To create an initial user, log into the EC2 instance using SSM Session Manager, then run the following (replace the handle and email; the handle must end in the PDS hostname):
 
-sudo pdsadmin account create
+sudo docker exec pds goat pds admin account create --handle alice.<hostname> --email alice@example.com --password <password>
+
+To create an invite code for a user signing up from the Bluesky app instead:
+
+sudo docker exec pds goat pds admin create-invites
+
+The PDS asks the relays in PDS_CRAWLERS to crawl it whenever its repos change. To ask the Bluesky relay again by hand:
+
+sudo docker exec pds goat relay host request-crawl <hostname>
 
 For more information, see the GitHub repository:
 

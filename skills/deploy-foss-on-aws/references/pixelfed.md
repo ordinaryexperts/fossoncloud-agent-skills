@@ -1,22 +1,22 @@
 # Deploy Pixelfed on AWS with FOSSonCloud
 
-Your photos. Your AWS account. Nobody else's ads. This guide deploys the FOSSonCloud Pixelfed stack (pattern 2.2.1, Pixelfed v0.12.12) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your photos. Your AWS account. Nobody else's ads. This guide deploys the FOSSonCloud Pixelfed stack (pattern 3.0.0, Pixelfed v0.15.2) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-mbxyset327xtq`
-- Pattern version: `2.2.1`
+- Pattern version: `3.0.0`
 - Architecture: `x86_64`
 - Default instance type: `t3.small`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-gydorme76n4pe
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/2c3f6f63-778f-4e15-91ac-7b80c94a124c/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/27cff67a-c78f-45d6-b3a2-c629d79b18dd/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/pixelfed/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-pixelfed](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-pixelfed).
 
 ## Why this stack
 
-Deploy a production-ready Pixelfed v0.12.12 federated photo sharing platform on AWS with this CloudFormation template and custom AMI. Provisions VPC, Auto Scaling Group, Aurora MySQL, ElastiCache Redis, S3, SES, and Route53.
+Deploy a production-ready Pixelfed v0.15.2 federated photo sharing platform on AWS with this CloudFormation template and custom AMI. Provisions VPC, Auto Scaling Group, Aurora MySQL, ElastiCache Redis, S3, SES, and Route53.
 
 Compared with installing Pixelfed by hand on one EC2 instance, this stack gives you a managed database with automated backups, a managed cache, HTTPS through a load balancer, email through Amazon SES, scheduled AWS Backup snapshots of the data volume, an Auto Scaling group that replaces failed instances, and a tested upgrade path for every release.
 
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-mbxyset327xtq --version 2.2.1 --instance-type t3.small --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-mbxyset327xtq --version 3.0.0 --instance-type t3.small --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-mbxyset327xtq/2.2.1 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-mbxyset327xtq/3.0.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.small --count 1
 ```
 
@@ -94,7 +94,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name pixelfed \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/2c3f6f63-778f-4e15-91ac-7b80c94a124c/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/27cff67a-c78f-45d6-b3a2-c629d79b18dd/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -107,7 +107,7 @@ Terraform alternative:
 
 ```hcl
 module "pixelfed" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-pixelfed?ref=2.2.1"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-pixelfed?ref=3.0.0"
 
   stack_name = "pixelfed"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"

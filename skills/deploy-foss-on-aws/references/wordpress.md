@@ -1,15 +1,15 @@
 # Deploy WordPress on AWS with FOSSonCloud
 
-Your site. Your AWS account. Nobody else's hosting bill. This guide deploys the FOSSonCloud WordPress stack (pattern 3.2.0, WordPress 7.2) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your site. Your AWS account. Nobody else's hosting bill. This guide deploys the FOSSonCloud WordPress stack (pattern 3.2.1, WordPress 7.2) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-ly4654uf5os44`
-- Pattern version: `3.2.0`
+- Pattern version: `3.2.1`
 - Architecture: `x86_64`
 - Default instance type: `m5.large`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-wyldglsnvhyta
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/bf8d669b-f16f-4af0-bd8c-2b653d04d1e9/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/483b1d27-b94a-4f43-af8f-ec16f5dcf35d/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/wordpress/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-wordpress](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-wordpress).
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-ly4654uf5os44 --version 3.2.0 --instance-type m5.large --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-ly4654uf5os44 --version 3.2.1 --instance-type m5.large --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ly4654uf5os44/3.2.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ly4654uf5os44/3.2.1 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type m5.large --count 1
 ```
 
@@ -96,7 +96,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name wordpress \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/bf8d669b-f16f-4af0-bd8c-2b653d04d1e9/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/483b1d27-b94a-4f43-af8f-ec16f5dcf35d/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=SftpIngressCidr,ParameterValue="$SFTP_INGRESS_CIDR" \
@@ -110,7 +110,7 @@ Terraform alternative:
 
 ```hcl
 module "wordpress" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-wordpress?ref=3.2.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-wordpress?ref=3.2.1"
 
   stack_name = "wordpress"
   sftp_ingress_cidr = "<SftpIngressCidr>"

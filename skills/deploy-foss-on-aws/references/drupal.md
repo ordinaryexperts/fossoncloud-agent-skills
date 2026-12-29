@@ -1,15 +1,15 @@
 # Deploy Drupal on AWS with FOSSonCloud
 
-Your website. Your AWS account. Nobody else's platform. This guide deploys the FOSSonCloud Drupal stack (pattern 3.2.0, Drupal 11.5.0) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your website. Your AWS account. Nobody else's platform. This guide deploys the FOSSonCloud Drupal stack (pattern 3.3.0, Drupal 11.5.1) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-72jmxvqxtvs3a`
-- Pattern version: `3.2.0`
+- Pattern version: `3.3.0`
 - Architecture: `x86_64`
 - Default instance type: `t3.micro`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-e3zi4psdfpmog
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/aeb35460-07cf-42ae-9e68-72e302278286/template.yaml
+- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/21d9595f-e7eb-47a9-9be2-722bde1b4bd8/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/drupal/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-drupal](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-drupal).
@@ -56,13 +56,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-72jmxvqxtvs3a --version 3.2.0 --instance-type t3.micro --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-72jmxvqxtvs3a --version 3.3.0 --instance-type t3.micro --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-72jmxvqxtvs3a/3.2.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-72jmxvqxtvs3a/3.3.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --count 1
 ```
 
@@ -92,7 +92,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name drupal \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/aeb35460-07cf-42ae-9e68-72e302278286/template.yaml \
+  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/21d9595f-e7eb-47a9-9be2-722bde1b4bd8/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -105,7 +105,7 @@ Terraform alternative:
 
 ```hcl
 module "drupal" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-drupal?ref=3.2.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-drupal?ref=3.3.0"
 
   stack_name = "drupal"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"

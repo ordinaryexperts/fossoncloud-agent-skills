@@ -169,3 +169,4 @@ After deletion, these resources are left behind; delete them yourself when you n
 - `AsgAppLogGroup` (`AWS::Logs::LogGroup`): kept
 - `AsgSystemLogGroup` (`AWS::Logs::LogGroup`): kept
 - `DbCluster` (`AWS::RDS::DBCluster`): deleted, but a final snapshot is kept (it costs money until you delete it)
+- Secrets Manager secret `discourse/instance/credentials`: created during deployment by a Lambda function, outside CloudFormation, so deleting the stack does not remove it. Delete it with `aws secretsmanager delete-secret --secret-id discourse/instance/credentials`

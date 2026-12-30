@@ -1,6 +1,7 @@
 {
   "name": "fossoncloud",
   "owner": { "name": "Ordinary Experts", "url": "https://fossoncloud.com" },
+  "metadata": { "description": "Agent skills for deploying FOSSonCloud open-source applications on AWS from AWS Marketplace." },
   "plugins": [
     {
       "name": "fossoncloud",

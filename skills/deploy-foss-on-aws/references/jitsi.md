@@ -1,15 +1,15 @@
 # Deploy Jitsi on AWS with FOSSonCloud
 
-Your video calls. Your AWS account. Nobody else's servers. This guide deploys the FOSSonCloud Jitsi stack (pattern 4.5.0, Jitsi stable-11653) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your video calls. Your AWS account. Nobody else's servers. This guide deploys the FOSSonCloud Jitsi stack (pattern 4.5.1, Jitsi stable-11653) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-cjrhatbudfmli`
-- Pattern version: `4.5.0`
+- Pattern version: `4.5.1`
 - Architecture: `x86_64`
 - Default instance type: `t3.xlarge`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-urznwgatkq7ja
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/cc0180cf-0d7b-4add-b812-368daab632ea/template.yaml
+- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/53c11050-a31e-4f5d-9345-1faa229b32ed/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/jitsi/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-jitsi](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-jitsi).
@@ -56,13 +56,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-cjrhatbudfmli --version 4.5.0 --instance-type t3.xlarge --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-cjrhatbudfmli --version 4.5.1 --instance-type t3.xlarge --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-cjrhatbudfmli/4.5.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-cjrhatbudfmli/4.5.1 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.xlarge --count 1
 ```
 
@@ -92,7 +92,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name jitsi \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/cc0180cf-0d7b-4add-b812-368daab632ea/template.yaml \
+  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/53c11050-a31e-4f5d-9345-1faa229b32ed/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -105,7 +105,7 @@ Terraform alternative:
 
 ```hcl
 module "jitsi" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-jitsi?ref=4.5.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-jitsi?ref=4.5.1"
 
   stack_name = "jitsi"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"

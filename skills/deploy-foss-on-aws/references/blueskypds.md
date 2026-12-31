@@ -178,3 +178,4 @@ After deletion, these resources are left behind; delete them yourself when you n
 - `AsgSystemLogGroup` (`AWS::Logs::LogGroup`): kept
 - `AsgDataVolumeBackupVault` (`AWS::Backup::BackupVault`): kept
 - `AsgDataVolume` (`AWS::EC2::Volume`): deleted, but a final snapshot is kept (it costs money until you delete it)
+- Secrets Manager secret `blueskypds/instance/credentials`: created during deployment by a Lambda function, outside CloudFormation, so deleting the stack does not remove it. Delete it with `aws secretsmanager delete-secret --secret-id blueskypds/instance/credentials`

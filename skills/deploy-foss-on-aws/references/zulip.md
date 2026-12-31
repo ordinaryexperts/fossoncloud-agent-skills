@@ -141,7 +141,7 @@ Stack outputs:
 - `DnsSiteUrlOutput`: The URL Endpoint
 - `SiteUrlOutput`: The URL Endpoint
 
-Open the URL in `DnsSiteUrlOutput`. The site should respond over HTTPS (`curl -sI "https://$SITE_HOSTNAME/"` returns 200 or a redirect). If creation fails, read the first `CREATE_FAILED` event:
+Open the URL in `DnsSiteUrlOutput`. The site should respond over HTTPS (`curl -sI "https://$SITE_HOSTNAME/"` returns 200 or a redirect). Until the first organization is created (see "5. First login"), Zulip answers `/` with 404 "No organization found"; that is expected. Check the server instead with `curl -s "https://$SITE_HOSTNAME/api/v1/server_settings"`, which returns JSON with `"result":"success"`. If creation fails, read the first `CREATE_FAILED` event:
 
 ```bash
 aws cloudformation describe-stack-events --stack-name zulip --query "StackEvents[?ResourceStatus=='CREATE_FAILED'] | [-1]"
@@ -169,3 +169,4 @@ After deletion, these resources are left behind; delete them yourself when you n
 - `AsgAppLogGroup` (`AWS::Logs::LogGroup`): kept
 - `AsgSystemLogGroup` (`AWS::Logs::LogGroup`): kept
 - `DbCluster` (`AWS::RDS::DBCluster`): deleted, but a final snapshot is kept (it costs money until you delete it)
+- Secrets Manager secret `zulip/instance/credentials`: created during deployment by a Lambda function, outside CloudFormation, so deleting the stack does not remove it. Delete it with `aws secretsmanager delete-secret --secret-id zulip/instance/credentials`

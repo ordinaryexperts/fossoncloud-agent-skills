@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <!--
+    FOSSonCloud cloud mark, redrawn as vector from fossoncloud-website/static/favicon.png
+    (brand blue #517FEB, as in favicon.png and images/logo.png). The outline is circular arcs
+    fitted to the favicon's edge; the mark is scaled to 84% and centred so it has a margin.
+    Source for .claude-plugin/icon.png, rendered with:
+      rsvg-convert -w 1024 -h 1024 assets/fossoncloud-mark.svg -o .claude-plugin/icon.png
+  -->
+  <title>FOSSonCloud</title>
+  <path transform="translate(50 50) scale(0.84) translate(-50 -50)" fill="#517FEB"
+        d="M63.600 79.203 A14.530 14.530 0 0 0 82.595 69.636 A18.169 18.169 0 0 0 64.938 46.390 A19.055 19.055 0 0 0 30.968 48.105 A11.880 11.880 0 0 0 25.317 70.133 A18.134 18.134 0 0 0 48.061 66.907 A20.777 20.777 0 0 1 26.656 81.736 A27.442 27.442 0 0 1 1.788 48.577 A16.229 16.229 0 0 1 19.728 35.904 A28.601 28.601 0 0 1 71.178 31.406 A29.050 29.050 0 0 1 98.276 52.289 A23.751 23.751 0 0 1 63.600 79.520 Z"/>
+</svg>

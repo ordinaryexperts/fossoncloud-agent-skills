@@ -1,15 +1,15 @@
 # Deploy WordPress on AWS with FOSSonCloud
 
-Your site. Your AWS account. Nobody else's hosting bill. This guide deploys the FOSSonCloud WordPress stack (pattern 3.2.2, WordPress 7.2) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your site. Your AWS account. Nobody else's hosting bill. This guide deploys the FOSSonCloud WordPress stack (pattern 3.3.0, WordPress 7.2) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-ly4654uf5os44`
-- Pattern version: `3.2.2`
+- Pattern version: `3.3.0`
 - Architecture: `x86_64`
 - Default instance type: `m5.large`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-wyldglsnvhyta
-- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/93dc9a6f-6b6d-4ab1-a575-67478b7a69a8/template.yaml
+- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/3e216cb0-9c46-4578-85d1-5fa0e89e7be6/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/wordpress/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-wordpress](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-wordpress).
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-ly4654uf5os44 --version 3.2.2 --instance-type m5.large --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-ly4654uf5os44 --version 3.3.0 --instance-type m5.large --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ly4654uf5os44/3.2.2 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-ly4654uf5os44/3.3.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type m5.large --count 1
 ```
 
@@ -96,7 +96,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name wordpress \
-  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/93dc9a6f-6b6d-4ab1-a575-67478b7a69a8/template.yaml \
+  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/3e216cb0-9c46-4578-85d1-5fa0e89e7be6/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=SftpIngressCidr,ParameterValue="$SFTP_INGRESS_CIDR" \
@@ -110,7 +110,7 @@ Terraform alternative:
 
 ```hcl
 module "wordpress" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-wordpress?ref=3.2.2"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-wordpress?ref=3.3.0"
 
   stack_name = "wordpress"
   sftp_ingress_cidr = "<SftpIngressCidr>"
@@ -150,7 +150,7 @@ aws cloudformation describe-stack-events --stack-name wordpress --query "StackEv
 ## 5. First login
 
 ```text
-Click on the DnsSiteUrlOutput link and follow the instructions for installing the WordPress site.
+WordPress is installed for you. Log in at the DnsSiteUrlOutput link + /wp-admin with the username and password in the WordPress secret in Secrets Manager (WordPressArn parameter, or <stack name>/wordpress/secret), then set your own email address under Users > Profile and Settings > General.
 ```
 
 Do not retrieve secret values yourself. Open the secret in the AWS Secrets Manager console, or reference it at runtime with a `{{resolve:secretsmanager:...}}` dynamic reference, without printing it.
@@ -167,4 +167,3 @@ After deletion, these resources are left behind; delete them yourself when you n
 - `AsgAppLogGroup` (`AWS::Logs::LogGroup`): kept
 - `AsgSystemLogGroup` (`AWS::Logs::LogGroup`): kept
 - `DbCluster` (`AWS::RDS::DBCluster`): deleted, but a final snapshot is kept (it costs money until you delete it)
-- Secrets Manager secret `wordpress/instance/credentials`: created during deployment by a Lambda function, outside CloudFormation, so deleting the stack does not remove it. Delete it with `aws secretsmanager delete-secret --secret-id wordpress/instance/credentials`

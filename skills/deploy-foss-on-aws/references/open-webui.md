@@ -1,15 +1,15 @@
 # Deploy Open WebUI on AWS with FOSSonCloud
 
-Your AI chat interface. Your AWS account. Nobody else's GPU. This guide deploys the FOSSonCloud Open WebUI stack (pattern 1.3.1, Open WebUI 0.14.0) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your AI chat interface. Your AWS account. Nobody else's GPU. This guide deploys the FOSSonCloud Open WebUI stack (pattern 1.4.0, Open WebUI 0.14.3) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-f4aktsgc3hur2`
-- Pattern version: `1.3.1`
+- Pattern version: `1.4.0`
 - Architecture: `x86_64`
 - Default instance type: `g6.xlarge`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-xoo23f4k7v43a
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/072d8baa-7ee7-4f76-a44c-c46b13b98001/template.yaml
+- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/d3bb8e40-8809-4748-bfa5-939c6c1643ce/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/open-webui/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-open-webui](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-open-webui).
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-f4aktsgc3hur2 --version 1.3.1 --instance-type g6.xlarge --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-f4aktsgc3hur2 --version 1.4.0 --instance-type g6.xlarge --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-f4aktsgc3hur2/1.3.1 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-f4aktsgc3hur2/1.4.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type g6.xlarge --count 1
 ```
 
@@ -81,7 +81,7 @@ Required parameters:
 - `AlbCertificateArn`: Required: Specify the ARN of a ACM Certificate to configure HTTPS.
 - `AlbIngressCidr`: Required: VPC IPv4 CIDR block to restrict access to ALB. Set to '0.0.0.0/0' to allow all access, or set to 'X.X.X.X/32' to restrict to one IP (replace Xs with your IP), or set to another CIDR range. `0.0.0.0/0` allows everyone; narrow it to restrict access.
 
-The other 25 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
+The other 26 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
 
 Set a shell variable for each required parameter (`CERT_ARN`, `DOMAIN` and `SITE_HOSTNAME` come from Preflight):
 
@@ -94,7 +94,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name open-webui \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/072d8baa-7ee7-4f76-a44c-c46b13b98001/template.yaml \
+  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/d3bb8e40-8809-4748-bfa5-939c6c1643ce/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -107,7 +107,7 @@ Terraform alternative:
 
 ```hcl
 module "open_webui" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-open-webui?ref=1.3.1"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-open-webui?ref=1.4.0"
 
   stack_name = "open-webui"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"

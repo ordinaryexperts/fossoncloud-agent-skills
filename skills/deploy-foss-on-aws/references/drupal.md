@@ -1,15 +1,15 @@
 # Deploy Drupal on AWS with FOSSonCloud
 
-Your website. Your AWS account. Nobody else's platform. This guide deploys the FOSSonCloud Drupal stack (pattern 3.3.0, Drupal 11.5.1) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your website. Your AWS account. Nobody else's platform. This guide deploys the FOSSonCloud Drupal stack (pattern 3.4.0, Drupal 11.5.1) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-72jmxvqxtvs3a`
-- Pattern version: `3.3.0`
+- Pattern version: `3.4.0`
 - Architecture: `x86_64`
 - Default instance type: `t3.micro`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-e3zi4psdfpmog
-- Template URL: https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/21d9595f-e7eb-47a9-9be2-722bde1b4bd8/template.yaml
+- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/150f2e07-dc93-4bc9-9c44-c34d2be60c3f/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/drupal/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-drupal](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-drupal).
@@ -56,13 +56,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-72jmxvqxtvs3a --version 3.3.0 --instance-type t3.micro --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-72jmxvqxtvs3a --version 3.4.0 --instance-type t3.micro --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-72jmxvqxtvs3a/3.3.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-72jmxvqxtvs3a/3.4.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --count 1
 ```
 
@@ -79,7 +79,7 @@ Required parameters:
 - `AlbCertificateArn`: Required: Specify the ARN of a ACM Certificate to configure HTTPS.
 - `AlbIngressCidr`: Required: VPC IPv4 CIDR block to restrict access to ALB. Set to '0.0.0.0/0' to allow all access, or set to 'X.X.X.X/32' to restrict to one IP (replace Xs with your IP), or set to another CIDR range. `0.0.0.0/0` allows everyone; narrow it to restrict access.
 
-The other 28 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
+The other 30 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
 
 Set a shell variable for each required parameter (`CERT_ARN`, `DOMAIN` and `SITE_HOSTNAME` come from Preflight):
 
@@ -92,7 +92,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name drupal \
-  --template-url https://awsmp-cft-360312772214-1782838185296.s3.us-east-1.amazonaws.com/21d9595f-e7eb-47a9-9be2-722bde1b4bd8/template.yaml \
+  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/150f2e07-dc93-4bc9-9c44-c34d2be60c3f/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -105,7 +105,7 @@ Terraform alternative:
 
 ```hcl
 module "drupal" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-drupal?ref=3.3.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-drupal?ref=3.4.0"
 
   stack_name = "drupal"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"
@@ -145,7 +145,7 @@ aws cloudformation describe-stack-events --stack-name drupal --query "StackEvent
 ## 5. First login
 
 ```text
-Open the site URL and walk through the Drupal install wizard (Standard profile recommended). Database credentials are pre-populated in /opt/oe/patterns/drupal/. To enable Memcached as the cache backend after install, SSM-session into the EC2 instance and run: cd /var/www/app/drupal && sudo -u www-data ./vendor/bin/drush en memcache -y, then add $settings['cache']['default'] = 'cache.backend.memcache'; to sites/default/settings.local.php.
+Drupal is installed for you. Log in at the DnsSiteUrlOutput link + /user/login with the username and password in the Drupal admin secret in Secrets Manager (DrupalAdminArn parameter, or <stack name>/drupaladmin/secret), then set your own email address and password under My account > Edit and the site name and email under Configuration > Basic site settings. To enable Memcached as the cache backend after install, SSM-session into the EC2 instance and run: cd /var/www/app/drupal && sudo -u www-data ./vendor/bin/drush en memcache -y, then add $settings['cache']['default'] = 'cache.backend.memcache'; to sites/default/settings.local.php.
 ```
 
 Do not retrieve secret values yourself. Open the secret in the AWS Secrets Manager console, or reference it at runtime with a `{{resolve:secretsmanager:...}}` dynamic reference, without printing it.

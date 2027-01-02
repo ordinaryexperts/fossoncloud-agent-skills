@@ -1,15 +1,15 @@
 # Deploy Open WebUI on AWS with FOSSonCloud
 
-Your AI chat interface. Your AWS account. Nobody else's GPU. This guide deploys the FOSSonCloud Open WebUI stack (pattern 1.4.0, Open WebUI 0.14.3) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
+Your AI chat interface. Your AWS account. Nobody else's GPU. This guide deploys the FOSSonCloud Open WebUI stack (pattern 1.5.0, Open WebUI 0.14.3) from AWS Marketplace into your own AWS account. It is written so that an AI agent can follow it end to end; the only step a human must do is the Marketplace subscription.
 
 Product facts:
 
 - Product code: `prod-f4aktsgc3hur2`
-- Pattern version: `1.4.0`
+- Pattern version: `1.5.0`
 - Architecture: `x86_64`
 - Default instance type: `g6.xlarge`
 - Marketplace listing: https://aws.amazon.com/marketplace/pp/prodview-xoo23f4k7v43a
-- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/d3bb8e40-8809-4748-bfa5-939c6c1643ce/template.yaml
+- Template URL: https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/ef919efb-675d-476d-bd0e-6f183770a36e/template.yaml
 - Deploy page: https://fossoncloud.com/deploy/open-webui/
 
 Machine-readable: [catalog.json](https://fossoncloud.com/catalog.json). Agent skill: [https://github.com/ordinaryexperts/fossoncloud-agent-skills](https://github.com/ordinaryexperts/fossoncloud-agent-skills). Source: [https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-open-webui](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-open-webui).
@@ -58,13 +58,13 @@ aws acm wait certificate-validated --certificate-arn "$CERT_ARN"
 The AWS account must be subscribed to the product before the stack can launch its AMI. If you have the FOSSonCloud agent skill, use its check:
 
 ```bash
-python3 scripts/check_subscription.py --product-code prod-f4aktsgc3hur2 --version 1.4.0 --instance-type g6.xlarge --region "$AWS_REGION"
+python3 scripts/check_subscription.py --product-code prod-f4aktsgc3hur2 --version 1.5.0 --instance-type g6.xlarge --region "$AWS_REGION"
 ```
 
 Without the skill, run the same check by hand. Use the product's default instance type: Marketplace products only allow the instance types on the listing.
 
 ```bash
-AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-f4aktsgc3hur2/1.4.0 --query Parameter.Value --output text)
+AMI=$(aws ssm get-parameter --name /aws/service/marketplace/prod-f4aktsgc3hur2/1.5.0 --query Parameter.Value --output text)
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type g6.xlarge --count 1
 ```
 
@@ -81,7 +81,7 @@ Required parameters:
 - `AlbCertificateArn`: Required: Specify the ARN of a ACM Certificate to configure HTTPS.
 - `AlbIngressCidr`: Required: VPC IPv4 CIDR block to restrict access to ALB. Set to '0.0.0.0/0' to allow all access, or set to 'X.X.X.X/32' to restrict to one IP (replace Xs with your IP), or set to another CIDR range. `0.0.0.0/0` allows everyone; narrow it to restrict access.
 
-The other 26 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
+The other 27 parameters have defaults; see the template for optional settings such as instance sizes or an existing VPC.
 
 Set a shell variable for each required parameter (`CERT_ARN`, `DOMAIN` and `SITE_HOSTNAME` come from Preflight):
 
@@ -94,7 +94,7 @@ ALB_INGRESS_CIDR="0.0.0.0/0"
 
 ```bash
 aws cloudformation create-stack --stack-name open-webui \
-  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/d3bb8e40-8809-4748-bfa5-939c6c1643ce/template.yaml \
+  --template-url https://awsmp-cft-965681204057-1750953098383.s3.us-east-1.amazonaws.com/ef919efb-675d-476d-bd0e-6f183770a36e/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameters \
     ParameterKey=DnsRoute53HostedZoneName,ParameterValue="$DNS_ROUTE53_HOSTED_ZONE_NAME" \
@@ -107,7 +107,7 @@ Terraform alternative:
 
 ```hcl
 module "open_webui" {
-  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-open-webui?ref=1.4.0"
+  source = "github.com/ordinaryexperts/terraform-aws-marketplace-oe-patterns-open-webui?ref=1.5.0"
 
   stack_name = "open-webui"
   dns_route53_hosted_zone_name = "<DnsRoute53HostedZoneName>"
@@ -146,8 +146,10 @@ aws cloudformation describe-stack-events --stack-name open-webui --query "StackE
 ## 5. First login
 
 ```text
-Access Open WebUI at https://<DnsHostname>. Initial setup: 1) Create admin account at first login. 2) Navigate to Settings > Account to create an API key for aider/external tools. For troubleshooting, check CloudWatch Logs or /var/log/vllm.log on the EC2 instance.
+Access Open WebUI at https://<DnsHostname>. Sign in as admin@<DnsRoute53HostedZoneName> (or the email key of the AdminArn secret) with the password from Secrets Manager secret <AdminArn> or <AdminSecret>. Sign-up is off: add users in Admin Panel > Users, or enable sign-up in Admin Panel > Settings > General (new users are pending until approved). API keys: enable them in Admin Panel > Settings > General, sign in again (a key needs a sign-in in the last 5 minutes), then create one in Settings > Account. A stack created before 1.5.0 keeps its existing admin and does not use this secret. Troubleshooting: CloudWatch Logs, or /var/log/vllm.log on the instance.
 ```
+
+The stack creates the Open WebUI admin account at first boot, before the site is reachable, so there is no create-admin or sign-up step (since pattern 1.5.0). The email is `admin@<DnsRoute53HostedZoneName>` and the password is the `password` key of the Secrets Manager secret `<stack name>/admin/secret` (`open-webui/admin/secret` with the stack name in this guide), or of the `AdminArn` secret if you set one. Tell the user to open that secret in the Secrets Manager console to see the password; do not read it yourself (no `get-secret-value`).
 
 Do not retrieve secret values yourself. Open the secret in the AWS Secrets Manager console, or reference it at runtime with a `{{resolve:secretsmanager:...}}` dynamic reference, without printing it.
 
